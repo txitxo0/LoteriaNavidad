@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.util.Log
 import java.time.ZoneId
 
 /** Programa una alarma 5 minutos antes de cada sorteo para arrancar la vigilancia. */
@@ -24,16 +26,36 @@ object Scheduler {
             val pi = alarma(ctx, s)
             val disparo = s.inicio.atZone(ZONA).minusMinutes(5).toInstant().toEpochMilli()
             if (auto && disparo > System.currentTimeMillis()) {
-                // setAlarmClock no necesita permiso especial y se ejecuta aunque el móvil esté en Doze.
                 val mostrar = PendingIntent.getActivity(
                     ctx, 100 + s.ordinal, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
                 )
-                am.setAlarmClock(AlarmManager.AlarmClockInfo(disparo, mostrar), pi)
+                programarAlarma(am, disparo, mostrar, pi)
             } else {
                 am.cancel(pi)
             }
         }
     }
+
+    private fun programarAlarma(am: AlarmManager, disparo: Long, mostrar: PendingIntent, pi: PendingIntent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            programarInexacta(am, disparo, pi)
+            return
+        }
+
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(disparo, mostrar), pi)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "No se pudo programar una alarma exacta; se usará una inexacta", e)
+            programarInexacta(am, disparo, pi)
+        }
+    }
+
+    private fun programarInexacta(am: AlarmManager, disparo: Long, pi: PendingIntent) {
+        Log.w(TAG, "Acceso a alarmas exactas no disponible; la alarma automática puede retrasarse")
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, disparo, pi)
+    }
+
+    private const val TAG = "Scheduler"
 }
 
 class AlarmReceiver : BroadcastReceiver() {

@@ -8,7 +8,7 @@ App Android (Kotlin + Jetpack Compose) que vigila en segundo plano la Lotería d
 - **Resumen**: estado del sorteo, balance propio, cuentas por persona (te deben / les debes) y números premiados. Botón para compartir por WhatsApp.
 - **Vigilancia**: servicio en primer plano que consulta cada minuto. Antes del sorteo solo pregunta el estado (1 petición/min); al empezar comprueba tus números. Se para solo al terminar.
 - **Notificaciones**: premio en uno de tus números (y de nuevo si sube de importe) y aviso del Gordo aunque no lo tengas.
-- **Arranque automático**: alarma 5 minutos antes (22 dic 09:00 y 6 ene 12:00, hora de Madrid). Si Android la bloquea, avisa con una notificación para abrir la app y pulsar «Iniciar vigilancia».
+- **Arranque automático**: alarma 5 minutos antes (22 dic 09:00 y 6 ene 12:00, hora de Madrid). Si Android no permite alarmas exactas, se programa una inexacta que puede retrasarse. Si Android impide arrancar el servicio, avisa con una notificación para abrir la app y pulsar «Iniciar vigilancia».
 - **Ajustes**: retención de Hacienda (20 % sobre lo que pase de 40.000 € por décimo), respaldo JSON, botón «Probar la API» con la respuesta cruda.
 
 ## Compilar sin Android Studio (GitHub Actions)
