@@ -1,0 +1,221 @@
+package es.loteria.tracker
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Repo.init(applicationContext)
+        Scheduler.programar(applicationContext)
+        setContent { TemaLoteria { LoteriaApp() } }
+    }
+}
+
+@Composable
+fun TemaLoteria(contenido: @Composable () -> Unit) {
+    val oscuro = isSystemInDarkTheme()
+    val ctx = LocalContext.current
+    val esquema = when {
+        Build.VERSION.SDK_INT >= 31 -> if (oscuro) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        oscuro -> darkColorScheme(primary = Color(0xFFFFB4AB), secondary = Color(0xFF9BD6A8))
+        else -> lightColorScheme(primary = Color(0xFFB3261E), secondary = Color(0xFF2E7D4F))
+    }
+    MaterialTheme(colorScheme = esquema, content = contenido)
+}
+
+private fun sorteoPorDefecto(): Sorteo =
+    if (LocalDateTime.now().isAfter(Sorteo.NAVIDAD.inicio.plusDays(1))) Sorteo.NINO else Sorteo.NAVIDAD
+
+fun compartirTexto(ctx: Context, texto: String, whatsapp: Boolean) {
+    val envio = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, texto)
+    }
+    if (whatsapp) {
+        try {
+            ctx.startActivity(Intent(envio).setPackage("com.whatsapp"))
+            return
+        } catch (e: Exception) {
+            Toast.makeText(ctx, "WhatsApp no está instalado: elige otra app", Toast.LENGTH_SHORT).show()
+        }
+    }
+    ctx.startActivity(Intent.createChooser(envio, "Compartir resumen"))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoteriaApp() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val datos by Repo.datos.collectAsState()
+    val vigilando by VigilanciaService.activo.collectAsState()
+
+    var sorteo by rememberSaveable { mutableStateOf(sorteoPorDefecto()) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var editando by remember { mutableStateOf<Boleto?>(null) }
+    var creando by remember { mutableStateOf(false) }
+    var comprobando by remember { mutableStateOf(false) }
+    var respuestaApi by remember { mutableStateOf<String?>(null) }
+
+    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) pedirPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    val boletos = datos.boletos.filter { it.sorteo == sorteo }.sortedBy { it.numero }
+    val estado = datos.estados[sorteo.name] ?: EstadoSorteo()
+    val resumen = remember(boletos, datos.resultados, datos.ajustes.retencion) {
+        Cuentas.calcular(boletos, datos.resultados, datos.ajustes.retencion)
+    }
+    val nombresConocidos = datos.boletos.flatMap { b -> b.participantes.map { it.nombre.trim() } }
+        .filter { it.isNotEmpty() }.distinct().sorted()
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Lotería ${sorteo.etiqueta} ${sorteo.inicio.year}") }) },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 0, onClick = { tab = 0 }, label = { Text("Números") },
+                    icon = { Icon(Icons.Default.Menu, contentDescription = null) },
+                )
+                NavigationBarItem(
+                    selected = tab == 1, onClick = { tab = 1 }, label = { Text("Resumen") },
+                    icon = { Icon(Icons.Default.Star, contentDescription = null) },
+                )
+                NavigationBarItem(
+                    selected = tab == 2, onClick = { tab = 2 }, label = { Text("Ajustes") },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (tab == 0) FloatingActionButton(onClick = { creando = true }) {
+                Icon(Icons.Default.Add, contentDescription = "Añadir número")
+            }
+        },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Sorteo.entries.forEach { s ->
+                    FilterChip(
+                        selected = s == sorteo, onClick = { sorteo = s },
+                        label = { Text(s.etiqueta) }, modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
+            when (tab) {
+                0 -> TabNumeros(
+                    boletos = boletos, resultados = datos.resultados,
+                    onEditar = { editando = it }, onBorrar = { Repo.borrarBoleto(it.id) },
+                )
+                1 -> TabResumen(
+                    sorteo = sorteo, estado = estado, resumen = resumen, retencion = datos.ajustes.retencion,
+                    vigilando = vigilando == sorteo, comprobando = comprobando,
+                    onComprobar = {
+                        scope.launch {
+                            comprobando = true
+                            try { Checker.ciclo(ctx, sorteo) } finally { comprobando = false }
+                        }
+                    },
+                    onVigilancia = {
+                        if (vigilando == sorteo) VigilanciaService.detener(ctx) else VigilanciaService.iniciar(ctx, sorteo)
+                    },
+                    onCompartir = { whatsapp ->
+                        compartirTexto(ctx, textoResumen(sorteo, estado, resumen, datos.ajustes.retencion), whatsapp)
+                    },
+                )
+                else -> TabAjustes(
+                    sorteo = sorteo, ajustes = datos.ajustes,
+                    onProbarApi = {
+                        scope.launch {
+                            respuestaApi = try {
+                                "s=1 →\n${ElPaisApi.raw(sorteo, "s=1").trim()}\n\nn=resumen →\n${ElPaisApi.raw(sorteo, "n=resumen").trim()}"
+                            } catch (e: Exception) {
+                                "Error: ${e.message ?: e.javaClass.simpleName}"
+                            }
+                        }
+                    },
+                    onReiniciar = { Repo.reiniciarResultados(sorteo) },
+                )
+            }
+        }
+    }
+
+    if (creando || editando != null) {
+        BoletoDialog(
+            inicial = editando, sorteo = sorteo, nombresConocidos = nombresConocidos,
+            numerosExistentes = boletos.map { it.numero },
+            onGuardar = { Repo.guardarBoleto(it); creando = false; editando = null },
+            onCerrar = { creando = false; editando = null },
+        )
+    }
+
+    respuestaApi?.let { texto ->
+        AlertDialog(
+            onDismissRequest = { respuestaApi = null },
+            confirmButton = { TextButton(onClick = { respuestaApi = null }) { Text("Cerrar") } },
+            title = { Text("Respuesta de la API") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(texto) } },
+        )
+    }
+}
+
