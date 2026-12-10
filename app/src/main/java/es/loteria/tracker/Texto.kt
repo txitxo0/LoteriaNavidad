@@ -15,7 +15,7 @@ fun textoResumen(
 ): String = buildString {
     val fecha = ahora.format(DateTimeFormatter.ofPattern("d MMM HH:mm", Locale("es", "ES")))
     appendLine("🎄 *Lotería de ${sorteo.etiqueta} ${sorteo.inicio.year}*")
-    appendLine("${estadoTexto(estado.status)} · $fecha")
+    appendLine("${estadoTexto(estado.status, sorteo)} · $fecha")
     appendLine()
 
     val premiados = r.lineas.filter { it.neto > 0 }

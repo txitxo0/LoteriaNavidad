@@ -24,8 +24,8 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Servicio en primer plano que consulta cada minuto. Antes de que empiece el sorteo solo
- * pregunta por el estado (una petición por minuto); en cuanto arranca, comprueba tus números.
+ * Servicio en primer plano que consulta cada cinco minutos. Antes de que empiece el sorteo solo
+ * pregunta por el estado; en cuanto arranca, comprueba tus números.
  * Se detiene solo cuando el sorteo ha terminado.
  */
 class VigilanciaService : Service() {
@@ -58,8 +58,8 @@ class VigilanciaService : Service() {
                 val status = Checker.ciclo(applicationContext, sorteo)
                 val hora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
                 val texto = when {
-                    status < 0 -> "Sin conexión con la API · reintentando ($hora)"
-                    else -> "${estadoTexto(status)} · última comprobación $hora"
+                    status < 0 -> "Sin conexión con la fuente · reintentando ($hora)"
+                    else -> "${estadoTexto(status, sorteo)} · última comprobación $hora"
                 }
                 actualizarNotificacion(sorteo, texto)
                 if (status >= 2) {
@@ -113,7 +113,7 @@ class VigilanciaService : Service() {
     companion object {
         private const val ID_FGS = 1
         private const val EXTRA_SORTEO = "sorteo"
-        private const val INTERVALO_MS = 60_000L
+        private const val INTERVALO_MS = 5 * 60_000L
 
         private val _activo = MutableStateFlow<Sorteo?>(null)
 

@@ -54,6 +54,18 @@ object Repo {
         d.copy(estados = d.estados + (s.name to f(d.estados[s.name] ?: EstadoSorteo())))
     }
 
+    /** Evita mezclar los resultados persistidos de la temporada anterior con los de la actual. */
+    @Synchronized
+    fun prepararTemporada(s: Sorteo, year: Int) {
+        if (_datos.value.estados[s.name]?.year == year) return
+        cambiar { d ->
+            d.copy(
+                resultados = d.resultados.filterKeys { !it.startsWith("${s.name}:") },
+                estados = d.estados + (s.name to EstadoSorteo(year = year)),
+            )
+        }
+    }
+
     fun ajustes(f: (Ajustes) -> Ajustes) = cambiar { d -> d.copy(ajustes = f(d.ajustes)) }
 
     /** Borra resultados y estados guardados de un sorteo (para empezar de cero, p. ej. un año nuevo). */

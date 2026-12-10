@@ -4,16 +4,16 @@ import kotlinx.serialization.Serializable
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** Precio de un décimo (y base sobre la que la API devuelve el premio). */
+/** Precio de un décimo de lotería. */
 const val DECIMO = 20.0
 
 /**
  * Fechas de inicio en hora de Madrid. Son las de la temporada 2026-27:
  * si cambian (o llega otro año) basta con tocar aquí.
  */
-enum class Sorteo(val etiqueta: String, val endpoint: String, val inicio: LocalDateTime) {
-    NAVIDAD("Navidad", "LoteriaNavidadPremiados", LocalDateTime.of(2026, 12, 22, 9, 0)),
-    NINO("El Niño", "LoteriaNinoPremiados", LocalDateTime.of(2027, 1, 6, 12, 0)),
+enum class Sorteo(val etiqueta: String, val apiPrefix: String, val inicio: LocalDateTime) {
+    NAVIDAD("Navidad", "LoteriaNavidad", LocalDateTime.of(2026, 12, 22, 9, 0)),
+    NINO("El Niño", "LoteriaElNino", LocalDateTime.of(2027, 1, 6, 12, 0)),
 }
 
 @Serializable
@@ -35,7 +35,7 @@ data class Boleto(
     val miImporte: Double get() = (importeTotal - participantes.sumOf { it.importe }).coerceAtLeast(0.0)
 }
 
-/** Premio por décimo (20 €) devuelto por la API y el máximo ya notificado. */
+/** Premio por décimo (20 €) y el máximo ya notificado. */
 @Serializable
 data class Resultado(val premioDecimo: Double = 0.0, val notificado: Double = 0.0)
 
@@ -43,6 +43,7 @@ data class Resultado(val premioDecimo: Double = 0.0, val notificado: Double = 0.
 data class EstadoSorteo(
     /** 0 no empezado, 1 en curso, 2 provisional, 3 semioficial, 4 oficial. */
     val status: Int = 0,
+    val year: Int = 0,
     val ultimaComprobacion: Long = 0,
     val gordo: Int? = null,
     val gordoNotificado: Boolean = false,

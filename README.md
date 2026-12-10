@@ -1,15 +1,15 @@
 # Lotería Tracker
 
-App Android (Kotlin + Jetpack Compose) que vigila en segundo plano la Lotería de Navidad y El Niño con la API de El País.
+App Android (Kotlin + Jetpack Compose) que vigila en segundo plano la Lotería de Navidad y El Niño con los resultados publicados por RTVE mediante la API JSON comunitaria NumerosLoteriaNavidad.
 
 ## Qué hace
 
 - **Números**: añade número, euros jugados, personas con las que lo compartes (y cuánto pone cada una) y quién guarda el décimo.
 - **Resumen**: estado del sorteo, balance propio, cuentas por persona (te deben / les debes) y números premiados. Botón para compartir por WhatsApp.
-- **Vigilancia**: servicio en primer plano que consulta cada minuto. Antes del sorteo solo pregunta el estado (1 petición/min); al empezar comprueba tus números. Se para solo al terminar.
+- **Vigilancia**: servicio en primer plano que consulta cada cinco minutos, de acuerdo con la frecuencia de publicación de la fuente. Antes del sorteo solo pregunta el estado; al empezar comprueba tus números. Se para solo al terminar.
 - **Notificaciones**: premio en uno de tus números (y de nuevo si sube de importe) y aviso del Gordo aunque no lo tengas.
 - **Arranque automático**: alarma 5 minutos antes (22 dic 09:00 y 6 ene 12:00, hora de Madrid). Si Android no permite alarmas exactas, se programa una inexacta que puede retrasarse. Si Android impide arrancar el servicio, avisa con una notificación para abrir la app y pulsar «Iniciar vigilancia».
-- **Ajustes**: retención de Hacienda (20 % sobre lo que pase de 40.000 € por décimo), respaldo JSON, botón «Probar la API» con la respuesta cruda.
+- **Ajustes**: retención de Hacienda (20 % sobre lo que pase de 40.000 € por décimo), respaldo JSON y botón para comprobar la conexión con la fuente.
 
 ## Compilar sin Android Studio (GitHub Actions)
 
@@ -50,6 +50,7 @@ Abre la carpeta en Android Studio (JDK 17); generará el wrapper de Gradle. O, c
 
 ## Notas
 
-- La API devuelve el premio por décimo de 20 €; la app lo escala según lo que juegas.
+- La app usa los ficheros `CurrentStatus.json` para conocer el estado de la temporada y descarga el listado completo de premios cuando hay resultados. La fuente expresa importes por serie; la app los divide entre diez para mostrar el premio por décimo de 20 €.
+- Los resultados se extraen de RTVE y los publica el proyecto comunitario [NumerosLoteriaNavidad](https://github.com/pclemente/NumerosLoteriaNavidad), con actualizaciones programadas cada cinco minutos durante el sorteo. Su disponibilidad y exactitud no están garantizadas; los resultados pueden ser provisionales y deben contrastarse con la lista oficial de SELAE.
+- Los `CurrentStatus.json` publicados por la fuente identifican la temporada actual. Los listados y resúmenes históricos pueden corresponder al sorteo anterior y no se usan como resultados si el estado indica que el sorteo aún no ha comenzado.
 - Fechas de los sorteos: `Modelos.kt` (enum `Sorteo`).
-- El País pide avisar si se hacen muchas peticiones: https://api.elpais.com/formularios/apis.pl

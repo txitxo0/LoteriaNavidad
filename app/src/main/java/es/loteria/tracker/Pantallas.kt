@@ -138,7 +138,7 @@ fun TabResumen(
     ) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(estadoTexto(estado.status), style = MaterialTheme.typography.titleMedium)
+                Text(estadoTexto(estado.status, sorteo), style = MaterialTheme.typography.titleMedium)
                 val ultima = if (estado.ultimaComprobacion == 0L) "nunca"
                 else DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(estado.ultimaComprobacion))
                 Text("Última comprobación: $ultima", style = MaterialTheme.typography.bodySmall)
@@ -286,7 +286,7 @@ fun TabAjustes(
             OutlinedButton(onClick = { exportar.launch("loteria-respaldo.json") }) { Text("Exportar") }
             OutlinedButton(onClick = { importar.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text("Importar") }
         }
-        OutlinedButton(onClick = onProbarApi) { Text("Probar la API (${sorteo.etiqueta})") }
+        OutlinedButton(onClick = onProbarApi) { Text("Probar la fuente (${sorteo.etiqueta})") }
         OutlinedButton(onClick = { confirmarReinicio = true }) { Text("Borrar resultados de ${sorteo.etiqueta}") }
     }
 

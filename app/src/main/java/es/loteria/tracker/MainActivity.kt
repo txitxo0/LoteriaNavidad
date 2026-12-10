@@ -188,7 +188,7 @@ fun LoteriaApp() {
                     onProbarApi = {
                         scope.launch {
                             respuestaApi = try {
-                                "s=1 →\n${ElPaisApi.raw(sorteo, "s=1").trim()}\n\nn=resumen →\n${ElPaisApi.raw(sorteo, "n=resumen").trim()}"
+                                LoteriaApi.probar(sorteo)
                             } catch (e: Exception) {
                                 "Error: ${e.message ?: e.javaClass.simpleName}"
                             }
@@ -213,9 +213,8 @@ fun LoteriaApp() {
         AlertDialog(
             onDismissRequest = { respuestaApi = null },
             confirmButton = { TextButton(onClick = { respuestaApi = null }) { Text("Cerrar") } },
-            title = { Text("Respuesta de la API") },
+            title = { Text("Prueba de la fuente") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(texto) } },
         )
     }
 }
-
