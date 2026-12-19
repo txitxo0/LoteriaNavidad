@@ -38,6 +38,18 @@ object Repo {
 
     fun borrarBoleto(id: String) = cambiar { d -> d.copy(boletos = d.boletos.filterNot { it.id == id }) }
 
+    /** Crea un grupo si no existe y devuelve su id estable. */
+    @Synchronized
+    fun guardarGrupo(nombre: String): String {
+        val limpio = nombre.trim()
+        if (limpio.isEmpty()) return ""
+        val existente = _datos.value.grupos.firstOrNull { it.nombre.equals(limpio, ignoreCase = true) }
+        if (existente != null) return existente.id
+        val nuevo = Grupo(nombre = limpio)
+        cambiar { d -> d.copy(grupos = d.grupos + nuevo) }
+        return nuevo.id
+    }
+
     fun guardarPremio(s: Sorteo, numero: Int, premio: Double) = cambiar { d ->
         val k = clave(s, numero)
         val prev = d.resultados[k] ?: Resultado()
@@ -78,15 +90,37 @@ object Repo {
 
     fun exportar(): String = json.encodeToString(Datos.serializer(), _datos.value)
 
-    /** Fusiona los boletos de un respaldo por id. Devuelve cuántos ha incorporado. */
+    /** Fusiona grupos y boletos de un respaldo por id. Devuelve cuántos boletos ha incorporado. */
     fun importar(texto: String): Int {
         val otro = json.decodeFromString<Datos>(texto)
         var n = 0
         cambiar { d ->
+            val gruposExistentes = d.grupos.associateBy { it.id }.toMutableMap()
+            val mapaPorNombre = d.grupos.associate { it.nombre.lowercase() to it.id }.toMutableMap()
+
+            otro.grupos.forEach { grupoImportado ->
+                val idLocal = mapaPorNombre[grupoImportado.nombre.lowercase()] ?: grupoImportado.id
+                if (gruposExistentes[idLocal] == null) {
+                    val grupoLocal = if (idLocal == grupoImportado.id) grupoImportado else grupoImportado.copy(id = idLocal)
+                    gruposExistentes[idLocal] = grupoLocal
+                    mapaPorNombre[grupoImportado.nombre.lowercase()] = idLocal
+                }
+            }
+
             val ids = d.boletos.map { it.id }.toSet()
-            val nuevos = otro.boletos.filter { it.id !in ids }
+            val importadosPorId = otro.boletos.associateBy { it.id }
+            val nuevos = otro.boletos.filter { it.id !in ids }.map { boleto ->
+                val nombreGrupo = otro.grupos.firstOrNull { it.id == boleto.grupoId }?.nombre
+                val grupoId = nombreGrupo?.let { mapaPorNombre[it.lowercase()] }
+                boleto.copy(grupoId = grupoId)
+            }
+            val existentesActualizados = d.boletos.map { boleto ->
+                val importado = importadosPorId[boleto.id]
+                val nombreGrupo = importado?.grupoId?.let { id -> otro.grupos.firstOrNull { it.id == id }?.nombre }
+                if (nombreGrupo != null) boleto.copy(grupoId = mapaPorNombre[nombreGrupo.lowercase()]) else boleto
+            }
             n = nuevos.size
-            d.copy(boletos = d.boletos + nuevos)
+            d.copy(grupos = gruposExistentes.values.toList(), boletos = existentesActualizados + nuevos)
         }
         return n
     }

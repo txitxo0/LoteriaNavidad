@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,6 +115,7 @@ fun LoteriaApp() {
     var comprobando by remember { mutableStateOf(false) }
     var respuestaApi by remember { mutableStateOf<String?>(null) }
     var ordenarPorTerminacion by rememberSaveable { mutableStateOf(false) }
+    var grupoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
 
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -122,13 +124,22 @@ fun LoteriaApp() {
         ) pedirPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    val boletos = datos.boletos.filter { it.sorteo == sorteo }.let { lista ->
-        if (ordenarPorTerminacion) {
-            lista.sortedWith(compareBy<Boleto> { it.numero % 10 }.thenBy { it.numero })
-        } else {
-            lista.sortedBy { it.numero }
+    val boletos = datos.boletos
+        .filter { it.sorteo == sorteo }
+        .filter { boleto ->
+            when (grupoFiltro) {
+                null -> true
+                "" -> boleto.grupoId == null
+                else -> boleto.grupoId == grupoFiltro
+            }
         }
-    }
+        .let { lista ->
+            if (ordenarPorTerminacion) {
+                lista.sortedWith(compareBy<Boleto> { it.numero % 10 }.thenBy { it.numero })
+            } else {
+                lista.sortedBy { it.numero }
+            }
+        }
     val estado = datos.estados[sorteo.name] ?: EstadoSorteo()
     val resumen = remember(boletos, datos.resultados, datos.ajustes.retencion) {
         Cuentas.calcular(boletos, datos.resultados, datos.ajustes.retencion)
@@ -181,6 +192,29 @@ fun LoteriaApp() {
                     label = { Text("Terminación") },
                 )
             }
+            if (datos.grupos.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                ) {
+                    FilterChip(
+                        selected = grupoFiltro == null,
+                        onClick = { grupoFiltro = null },
+                        label = { Text("Todos") }, modifier = Modifier.padding(end = 8.dp),
+                    )
+                    datos.grupos.forEach { grupo ->
+                        FilterChip(
+                            selected = grupoFiltro == grupo.id,
+                            onClick = { grupoFiltro = grupo.id },
+                            label = { Text(grupo.nombre) }, modifier = Modifier.padding(end = 8.dp),
+                        )
+                    }
+                    FilterChip(
+                        selected = grupoFiltro == "",
+                        onClick = { grupoFiltro = "" },
+                        label = { Text("Sin grupo") },
+                    )
+                }
+            }
             when (tab) {
                 0 -> TabNumeros(
                     boletos = boletos, resultados = datos.resultados,
@@ -222,8 +256,13 @@ fun LoteriaApp() {
     if (creando || editando != null) {
         BoletoDialog(
             inicial = editando, sorteo = sorteo, nombresConocidos = nombresConocidos,
-            numerosExistentes = boletos.map { it.numero },
-            onGuardar = { Repo.guardarBoleto(it); creando = false; editando = null },
+            grupos = datos.grupos, numerosExistentes = boletos.map { it.numero },
+            onGuardar = { boleto, nombreGrupo ->
+                val grupoId = nombreGrupo?.let(Repo::guardarGrupo)
+                Repo.guardarBoleto(boleto.copy(grupoId = grupoId))
+                creando = false
+                editando = null
+            },
             onCerrar = { creando = false; editando = null },
         )
     }

@@ -47,14 +47,18 @@ fun BoletoDialog(
     inicial: Boleto?,
     sorteo: Sorteo,
     nombresConocidos: List<String>,
+    grupos: List<Grupo>,
     numerosExistentes: List<Int>,
-    onGuardar: (Boleto) -> Unit,
+    onGuardar: (Boleto, String?) -> Unit,
     onCerrar: () -> Unit,
 ) {
     var numero by remember { mutableStateOf(inicial?.numero?.toString() ?: "") }
     var importe by remember { mutableStateOf((inicial?.importeTotal ?: DECIMO).texto()) }
     var nota by remember { mutableStateOf(inicial?.nota ?: "") }
     var custodio by remember { mutableStateOf(inicial?.custodio.orEmpty()) }
+    var grupoNombre by remember {
+        mutableStateOf(grupos.firstOrNull { it.id == inicial?.grupoId }?.nombre ?: "")
+    }
     val filas = remember {
         mutableStateListOf<FilaPersona>().also { l ->
             inicial?.participantes?.forEach { l.add(FilaPersona(it.nombre, it.importe.texto())) }
@@ -131,6 +135,27 @@ fun BoletoDialog(
                     )
                 }
 
+                Text("Grupo (opcional)", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = grupoNombre.isBlank(), onClick = { grupoNombre = "" }, label = { Text("Sin grupo") },
+                    )
+                    grupos.forEach { grupo ->
+                        FilterChip(
+                            selected = grupoNombre.equals(grupo.nombre, ignoreCase = true),
+                            onClick = { grupoNombre = grupo.nombre },
+                            label = { Text(grupo.nombre) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = grupoNombre,
+                    onValueChange = { grupoNombre = it.take(40) },
+                    label = { Text("Nombre del grupo") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
                 val nombresFilas = filas.map { it.nombre.trim() }.filter { it.isNotEmpty() }.distinct()
                 if (nombresFilas.isNotEmpty()) {
                     Text("¿Quién guarda el décimo?", style = MaterialTheme.typography.titleSmall)
@@ -171,6 +196,7 @@ fun BoletoDialog(
                             custodio = c,
                             nota = nota.trim(),
                         ),
+                        grupoNombre.trim().takeIf { it.isNotEmpty() },
                     )
                 },
             ) { Text("Guardar") }

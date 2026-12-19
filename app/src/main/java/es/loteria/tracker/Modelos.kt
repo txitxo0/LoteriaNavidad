@@ -20,6 +20,9 @@ enum class Sorteo(val etiqueta: String, val apiPrefix: String, val inicio: Local
 data class Participante(val nombre: String, val importe: Double)
 
 @Serializable
+data class Grupo(val id: String = UUID.randomUUID().toString(), val nombre: String)
+
+@Serializable
 data class Boleto(
     val id: String = UUID.randomUUID().toString(),
     val sorteo: Sorteo,
@@ -31,6 +34,8 @@ data class Boleto(
     /** Quién guarda el décimo. null = yo. */
     val custodio: String? = null,
     val nota: String = "",
+    /** Grupo al que pertenece el décimo. null conserva la compatibilidad con datos anteriores. */
+    val grupoId: String? = null,
 ) {
     val miImporte: Double get() = (importeTotal - participantes.sumOf { it.importe }).coerceAtLeast(0.0)
 }
@@ -59,6 +64,7 @@ data class Ajustes(
 
 @Serializable
 data class Datos(
+    val grupos: List<Grupo> = emptyList(),
     val boletos: List<Boleto> = emptyList(),
     val resultados: Map<String, Resultado> = emptyMap(),
     val estados: Map<String, EstadoSorteo> = emptyMap(),
