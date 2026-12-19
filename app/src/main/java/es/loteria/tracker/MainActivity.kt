@@ -113,6 +113,7 @@ fun LoteriaApp() {
     var creando by remember { mutableStateOf(false) }
     var comprobando by remember { mutableStateOf(false) }
     var respuestaApi by remember { mutableStateOf<String?>(null) }
+    var ordenarPorTerminacion by rememberSaveable { mutableStateOf(false) }
 
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -121,7 +122,13 @@ fun LoteriaApp() {
         ) pedirPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    val boletos = datos.boletos.filter { it.sorteo == sorteo }.sortedBy { it.numero }
+    val boletos = datos.boletos.filter { it.sorteo == sorteo }.let { lista ->
+        if (ordenarPorTerminacion) {
+            lista.sortedWith(compareBy<Boleto> { it.numero % 10 }.thenBy { it.numero })
+        } else {
+            lista.sortedBy { it.numero }
+        }
+    }
     val estado = datos.estados[sorteo.name] ?: EstadoSorteo()
     val resumen = remember(boletos, datos.resultados, datos.ajustes.retencion) {
         Cuentas.calcular(boletos, datos.resultados, datos.ajustes.retencion)
@@ -161,6 +168,18 @@ fun LoteriaApp() {
                         label = { Text(s.etiqueta) }, modifier = Modifier.padding(end = 8.dp),
                     )
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                FilterChip(
+                    selected = !ordenarPorTerminacion,
+                    onClick = { ordenarPorTerminacion = false },
+                    label = { Text("Número") }, modifier = Modifier.padding(end = 8.dp),
+                )
+                FilterChip(
+                    selected = ordenarPorTerminacion,
+                    onClick = { ordenarPorTerminacion = true },
+                    label = { Text("Terminación") },
+                )
             }
             when (tab) {
                 0 -> TabNumeros(
