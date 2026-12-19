@@ -24,6 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -116,6 +119,8 @@ fun LoteriaApp() {
     var respuestaApi by remember { mutableStateOf<String?>(null) }
     var ordenarPorTerminacion by rememberSaveable { mutableStateOf(false) }
     var grupoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
+    var mostrandoBusqueda by rememberSaveable { mutableStateOf(false) }
+    var busqueda by rememberSaveable { mutableStateOf("") }
 
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -148,7 +153,26 @@ fun LoteriaApp() {
         .filter { it.isNotEmpty() }.distinct().sorted()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Lotería ${sorteo.etiqueta} ${sorteo.inicio.year}") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Lotería ${sorteo.etiqueta} ${sorteo.inicio.year}") },
+                actions = {
+                    if (tab == 0 && boletos.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                mostrandoBusqueda = !mostrandoBusqueda
+                                if (!mostrandoBusqueda) busqueda = ""
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (mostrandoBusqueda) Icons.Default.Close else Icons.Default.Search,
+                                contentDescription = if (mostrandoBusqueda) "Cerrar búsqueda" else "Buscar número",
+                            )
+                        }
+                    }
+                },
+            )
+        },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
@@ -156,11 +180,19 @@ fun LoteriaApp() {
                     icon = { Icon(Icons.Default.Menu, contentDescription = null) },
                 )
                 NavigationBarItem(
-                    selected = tab == 1, onClick = { tab = 1 }, label = { Text("Resumen") },
+                    selected = tab == 1, onClick = {
+                        tab = 1
+                        mostrandoBusqueda = false
+                        busqueda = ""
+                    }, label = { Text("Resumen") },
                     icon = { Icon(Icons.Default.Star, contentDescription = null) },
                 )
                 NavigationBarItem(
-                    selected = tab == 2, onClick = { tab = 2 }, label = { Text("Ajustes") },
+                    selected = tab == 2, onClick = {
+                        tab = 2
+                        mostrandoBusqueda = false
+                        busqueda = ""
+                    }, label = { Text("Ajustes") },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                 )
             }
@@ -172,6 +204,11 @@ fun LoteriaApp() {
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
+            Text(
+                "Sorteo",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Sorteo.entries.forEach { s ->
                     FilterChip(
@@ -180,6 +217,11 @@ fun LoteriaApp() {
                     )
                 }
             }
+            Text(
+                "Ordenar por",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 FilterChip(
                     selected = !ordenarPorTerminacion,
@@ -193,6 +235,11 @@ fun LoteriaApp() {
                 )
             }
             if (datos.grupos.isNotEmpty()) {
+                Text(
+                    "Grupo",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                )
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
@@ -218,6 +265,8 @@ fun LoteriaApp() {
             when (tab) {
                 0 -> TabNumeros(
                     boletos = boletos, resultados = datos.resultados,
+                    mostrandoBusqueda = mostrandoBusqueda, busqueda = busqueda,
+                    onBusquedaCambio = { busqueda = it },
                     onEditar = { editando = it }, onBorrar = { Repo.borrarBoleto(it.id) },
                 )
                 1 -> TabResumen(

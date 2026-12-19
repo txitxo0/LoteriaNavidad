@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,10 +56,17 @@ import kotlin.math.abs
 fun TabNumeros(
     boletos: List<Boleto>,
     resultados: Map<String, Resultado>,
+    mostrandoBusqueda: Boolean,
+    busqueda: String,
+    onBusquedaCambio: (String) -> Unit,
     onEditar: (Boleto) -> Unit,
     onBorrar: (Boleto) -> Unit,
 ) {
     var aBorrar by remember { mutableStateOf<Boleto?>(null) }
+    val boletosVisibles = remember(boletos, busqueda) {
+        if (busqueda.isBlank()) boletos
+        else boletos.filter { num5(it.numero).contains(busqueda) }
+    }
 
     if (boletos.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center) {
@@ -66,12 +77,43 @@ fun TabNumeros(
             )
         }
     } else {
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(boletos, key = { it.id }) { b ->
-                TarjetaBoleto(b, resultados[clave(b.sorteo, b.numero)]?.premioDecimo ?: 0.0, onEditar, { aBorrar = b })
+        Column(Modifier.fillMaxSize()) {
+            if (mostrandoBusqueda) {
+                OutlinedTextField(
+                    value = busqueda,
+                    onValueChange = { onBusquedaCambio(it.filter { caracter -> caracter in '0'..'9' }.take(5)) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    label = { Text("Buscar número") },
+                    placeholder = { Text("Ej. 12345") },
+                    trailingIcon = {
+                        if (busqueda.isNotEmpty()) {
+                            IconButton(onClick = { onBusquedaCambio("") }) {
+                                Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+            if (boletosVisibles.isEmpty()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("No hay números que coincidan con \"$busqueda\".", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(boletosVisibles, key = { it.id }) { b ->
+                        TarjetaBoleto(b, resultados[clave(b.sorteo, b.numero)]?.premioDecimo ?: 0.0, onEditar, { aBorrar = b })
+                    }
+                }
             }
         }
     }
