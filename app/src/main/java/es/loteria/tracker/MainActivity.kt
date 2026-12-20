@@ -4,13 +4,16 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
@@ -60,6 +63,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
@@ -121,6 +126,50 @@ fun LoteriaApp() {
     var grupoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
     var mostrandoBusqueda by rememberSaveable { mutableStateOf(false) }
     var busqueda by rememberSaveable { mutableStateOf("") }
+    var lecturaEnCurso by remember { mutableStateOf(false) }
+    var candidatosDetectados by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var errorLectura by remember { mutableStateOf<String?>(null) }
+    var mostrandoCamara by remember { mutableStateOf(false) }
+    var idLectura by remember { mutableIntStateOf(0) }
+
+    fun leerImagen(uri: Uri, archivoTemporal: File? = null, priorizarEncuadre: Boolean = false) {
+        idLectura += 1
+        val lecturaActual = idLectura
+        lecturaEnCurso = true
+        candidatosDetectados = emptyList()
+        errorLectura = null
+        scope.launch {
+            try {
+                val candidatos = LectorNumero.reconocer(ctx, uri, priorizarEncuadre).take(5)
+                if (lecturaActual == idLectura) candidatosDetectados = candidatos
+                if (lecturaActual == idLectura && candidatos.isEmpty()) {
+                    errorLectura = "No se encontró un número de cinco cifras. Puedes introducirlo manualmente."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("LoteriaTracker", "No se pudo reconocer el número del décimo", e)
+                if (lecturaActual == idLectura) {
+                    errorLectura = "No se pudo leer la imagen. Puedes probar otra o introducir el número manualmente."
+                }
+            } finally {
+                archivoTemporal?.delete()
+                if (lecturaActual == idLectura) lecturaEnCurso = false
+            }
+        }
+    }
+
+    val selectorImagen = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) leerImagen(uri)
+    }
+    val pedirPermisoCamara = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { concedido ->
+        if (concedido) mostrandoCamara = true
+        else errorLectura = "Sin permiso de cámara puedes elegir una foto o escribir el número manualmente."
+    }
 
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -312,7 +361,48 @@ fun LoteriaApp() {
                 creando = false
                 editando = null
             },
-            onCerrar = { creando = false; editando = null },
+            lecturaEnCurso = lecturaEnCurso,
+            candidatosDetectados = candidatosDetectados,
+            errorLectura = errorLectura,
+            onLeerFoto = {
+                errorLectura = null
+                candidatosDetectados = emptyList()
+                selectorImagen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onAbrirCamara = {
+                candidatosDetectados = emptyList()
+                errorLectura = null
+                if (!ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                    errorLectura = "Este dispositivo no tiene cámara. Puedes elegir una foto o escribir el número manualmente."
+                } else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    mostrandoCamara = true
+                } else {
+                    pedirPermisoCamara.launch(Manifest.permission.CAMERA)
+                }
+            },
+            onLimpiarLectura = {
+                candidatosDetectados = emptyList()
+                errorLectura = null
+            },
+            onCerrar = {
+                idLectura += 1
+                lecturaEnCurso = false
+                creando = false
+                editando = null
+                candidatosDetectados = emptyList()
+                errorLectura = null
+            },
+        )
+    }
+
+    if (mostrandoCamara) {
+        LectorCamaraDialog(
+            onCapturada = { archivo ->
+                mostrandoCamara = false
+                leerImagen(Uri.fromFile(archivo), archivo, priorizarEncuadre = true)
+            },
+            onCerrar = { mostrandoCamara = false },
+            onCameraError = { errorLectura = it },
         )
     }
 

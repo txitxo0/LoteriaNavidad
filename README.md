@@ -4,17 +4,14 @@ App Android (Kotlin + Jetpack Compose) que vigila en segundo plano la Lotería d
 
 ## Qué hace
 
-- **Números**: añade número, euros jugados, personas con las que lo compartes (y cuánto pone cada una), quién guarda el décimo y el grupo al que pertenece (amigos, familia, etc.). Puedes filtrar la lista por grupo y ordenar por número o terminación.
+- **Números**: añade número, euros jugados, personas con las que lo compartes (y cuánto pone cada una), quién guarda el décimo y el grupo al que pertenece (amigos, familia, etc.). Puedes filtrar la lista por grupo y ordenar por número o terminación. Al añadir un décimo, puedes elegir una foto o usar la cámara para sugerir el número con OCR local; siempre debes confirmar la lectura antes de guardarlo.
 - **Resumen**: estado del sorteo, balance propio, cuentas por persona (te deben / les debes) y números premiados. Botón para compartir por WhatsApp.
 - **Vigilancia**: servicio en primer plano que consulta cada cinco minutos, de acuerdo con la frecuencia de publicación de la fuente. Antes del sorteo solo pregunta el estado; al empezar comprueba tus números. Se para solo al terminar.
 - **Notificaciones**: premio en uno de tus números (y de nuevo si sube de importe) y aviso del Gordo aunque no lo tengas.
 - **Arranque automático**: alarma 5 minutos antes (22 dic 09:00 y 6 ene 12:00, hora de Madrid). Si Android no permite alarmas exactas, se programa una inexacta que puede retrasarse. Si Android impide arrancar el servicio, avisa con una notificación para abrir la app y pulsar «Iniciar vigilancia».
 - **Ajustes**: retención de Hacienda (20 % sobre lo que pase de 40.000 € por décimo), respaldo JSON y botón para comprobar la conexión con la fuente.
+- **Privacidad del OCR**: el reconocimiento de texto se realiza en el dispositivo con el modelo latino de ML Kit incluido en la app. Las imágenes no se envían a ningún servicio. La cámara solo pide permiso al usarla; las fotos se eligen con el selector del sistema, sin acceso general a la galería.
 - **Retrocompatibilidad**: los grupos se añaden a los datos existentes como campos opcionales. Un respaldo creado antes de esta versión puede importarse sin perder los décimos anteriores; los boletos antiguos quedan sin grupo.
-
-## Funciones futuras
-
-- **Lectura OCR de décimos**: reconocer el número jugado a partir de una fotografía tomada con la cámara o de una imagen adjuntada desde el teléfono, para rellenar automáticamente el formulario de nuevo décimo y reducir la introducción manual.
 
 ## Compilar sin Android Studio (GitHub Actions)
 

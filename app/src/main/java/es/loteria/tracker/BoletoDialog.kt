@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +50,12 @@ fun BoletoDialog(
     nombresConocidos: List<String>,
     grupos: List<Grupo>,
     numerosExistentes: List<Int>,
+    lecturaEnCurso: Boolean,
+    candidatosDetectados: List<Int>,
+    errorLectura: String?,
+    onLeerFoto: () -> Unit,
+    onAbrirCamara: () -> Unit,
+    onLimpiarLectura: () -> Unit,
     onGuardar: (Boleto, String?) -> Unit,
     onCerrar: () -> Unit,
 ) {
@@ -97,6 +104,42 @@ fun BoletoDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Text("Leer del décimo (opcional)", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(
+                        onClick = onLeerFoto,
+                        enabled = !lecturaEnCurso,
+                        label = { Text("Elegir foto") },
+                    )
+                    AssistChip(
+                        onClick = onAbrirCamara,
+                        enabled = !lecturaEnCurso,
+                        label = { Text("Usar cámara") },
+                    )
+                }
+                if (lecturaEnCurso) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator()
+                        Text("Leyendo la imagen en este dispositivo…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (candidatosDetectados.isNotEmpty()) {
+                    Text("Confirma el número detectado:", style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        candidatosDetectados.forEach { candidato ->
+                            AssistChip(
+                                onClick = {
+                                    numero = num5(candidato)
+                                    onLimpiarLectura()
+                                },
+                                label = { Text(num5(candidato)) },
+                            )
+                        }
+                    }
+                }
+                if (errorLectura != null) {
+                    Text(errorLectura, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
                 Text("Con quién lo juegas", style = MaterialTheme.typography.titleSmall)
