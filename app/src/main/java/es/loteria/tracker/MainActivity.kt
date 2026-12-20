@@ -253,42 +253,45 @@ fun LoteriaApp() {
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Text(
-                "Sorteo",
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Sorteo.entries.forEach { s ->
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text("Sorteo", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                ) {
+                    Sorteo.entries.forEach { s ->
+                        FilterChip(
+                            selected = s == sorteo, onClick = { sorteo = s },
+                            label = { Text(s.etiqueta) }, modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text("Ordenar por", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                ) {
                     FilterChip(
-                        selected = s == sorteo, onClick = { sorteo = s },
-                        label = { Text(s.etiqueta) }, modifier = Modifier.padding(end = 8.dp),
+                        selected = !ordenarPorTerminacion,
+                        onClick = { ordenarPorTerminacion = false },
+                        label = { Text("Número") }, modifier = Modifier.padding(start = 8.dp),
+                    )
+                    FilterChip(
+                        selected = ordenarPorTerminacion,
+                        onClick = { ordenarPorTerminacion = true },
+                        label = { Text("Terminación") }, modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             }
-            Text(
-                "Ordenar por",
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                FilterChip(
-                    selected = !ordenarPorTerminacion,
-                    onClick = { ordenarPorTerminacion = false },
-                    label = { Text("Número") }, modifier = Modifier.padding(end = 8.dp),
-                )
-                FilterChip(
-                    selected = ordenarPorTerminacion,
-                    onClick = { ordenarPorTerminacion = true },
-                    label = { Text("Terminación") },
-                )
-            }
             if (datos.grupos.isNotEmpty()) {
-                Text(
-                    "Grupo",
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
-                )
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
